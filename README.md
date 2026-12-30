@@ -13,6 +13,7 @@ cp .env.example .env
 ## Phase Status
 
 - **Phase 1 (Setup and data)**: Complete. Scaffolded project layout, SQLite schema (`transactions`, `shipments`, `policies`, `disputes`, `audit_log`, `historical_cases`), policy files under `data/policies/`, and deterministic data generator (`data/generate.py`).
+- **Phase 2 (Rules engine)**: Complete. Implemented deterministic rule checks (`core/rules.py`: deadline, descriptor match, delivery proof, simplified Visa CE 3.0) and priority decision logic (`core/decision.py`).
 
 ## Commands
 
