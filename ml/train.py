@@ -42,7 +42,12 @@ def _load_historical_rows(db_path: str | Path) -> list[dict[str, Any]]:
         conn.close()
 
 
-def _measure_latency_ms(model: Any, X_sample: np.ndarray, repeats: int = 5) -> tuple[float, float]:
+def _measure_latency_ms(
+    model: Any,
+    X_sample: np.ndarray,
+    repeats: int = 5,
+    single_repeats: int = 20,
+) -> tuple[float, float]:
     """Return (avg_batch_ms, avg_single_row_ms)."""
     t0 = time.perf_counter()
     for _ in range(repeats):
@@ -50,7 +55,7 @@ def _measure_latency_ms(model: Any, X_sample: np.ndarray, repeats: int = 5) -> t
     batch_ms = ((time.perf_counter() - t0) / repeats) * 1000.0
 
     one = X_sample[:1]
-    n_single = min(20, max(5, len(X_sample)))
+    n_single = min(single_repeats, max(1, len(X_sample)))
     t1 = time.perf_counter()
     for _ in range(n_single):
         model.predict_proba(one)
@@ -58,11 +63,19 @@ def _measure_latency_ms(model: Any, X_sample: np.ndarray, repeats: int = 5) -> t
     return batch_ms, single_ms
 
 
-def _eval_split(model: Any, X: np.ndarray, y: np.ndarray) -> dict[str, float]:
+def _eval_split(
+    model: Any,
+    X: np.ndarray,
+    y: np.ndarray,
+    latency_repeats: int = 5,
+    single_repeats: int = 20,
+) -> dict[str, float]:
     probs = model.predict_proba(X)[:, 1]
     pr_auc = float(average_precision_score(y, probs))
     brier = float(brier_score_loss(y, probs))
-    batch_ms, single_ms = _measure_latency_ms(model, X)
+    batch_ms, single_ms = _measure_latency_ms(
+        model, X, repeats=latency_repeats, single_repeats=single_repeats
+    )
     return {
         "pr_auc": round(pr_auc, 4),
         "brier": round(brier, 4),
@@ -97,6 +110,7 @@ def _maybe_run_tabpfn(
     X_val: np.ndarray,
     y_val: np.ndarray,
     tabpfn_token: str,
+    seed: int = 42,
 ) -> tuple[dict[str, Any], Any | None]:
     if not tabpfn_token:
         return (
@@ -115,9 +129,14 @@ def _maybe_run_tabpfn(
         os.environ.setdefault("TABPFN_TOKEN", tabpfn_token)
         from tabpfn import TabPFNClassifier  # type: ignore[import-not-found]
 
-        clf = TabPFNClassifier(device="cpu")
+        clf = TabPFNClassifier(
+            device="cpu",
+            n_estimators=4,
+            fit_mode="fit_with_cache",
+            random_state=seed,
+        )
         clf.fit(X_train, y_train)
-        metrics = _eval_split(clf, X_val, y_val)
+        metrics = _eval_split(clf, X_val, y_val, latency_repeats=1, single_repeats=3)
         return (
             {
                 "model": "tabpfn",
@@ -232,7 +251,7 @@ def train_and_evaluate(
         fitted_models[name] = (chosen_est, use_cal)
 
     token = tabpfn_token if tabpfn_token is not None else get_settings().tabpfn_token
-    tabpfn_row, tabpfn_model = _maybe_run_tabpfn(X_train, y_train, X_val, y_val, token)
+    tabpfn_row, tabpfn_model = _maybe_run_tabpfn(X_train, y_train, X_val, y_val, token, seed=seed)
     comparison.append(tabpfn_row)
     if tabpfn_model is not None:
         fitted_models["tabpfn"] = (tabpfn_model, False)
@@ -244,7 +263,14 @@ def train_and_evaluate(
     chosen_model, chosen_calibrated = fitted_models[chosen_name]
 
     # Report test metrics ONCE for the chosen model only
-    test_metrics = _eval_split(chosen_model, X_test, y_test)
+    is_tabpfn = chosen_name == "tabpfn"
+    test_metrics = _eval_split(
+        chosen_model,
+        X_test,
+        y_test,
+        latency_repeats=1 if is_tabpfn else 5,
+        single_repeats=3 if is_tabpfn else 20,
+    )
 
     out_dir = Path(artifacts_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

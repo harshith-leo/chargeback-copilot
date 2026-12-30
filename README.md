@@ -26,7 +26,7 @@ Train and evaluate:
 .venv/Scripts/python.exe -m ml.train --db-path data/chargeback.db
 ```
 
-Selected on validation split (`train=1800 / val=600 / test=600` chronological): **`xgboost`** (test PR-AUC `0.8780`, Brier `0.1579`, single-row latency `0.373 ms`). See `ml/comparison_table.md` for full table. TabPFN is skipped cleanly when `TABPFN_TOKEN` is unset.
+Selected on validation split (`train=1800 / val=600 / test=600` chronological): **`tabpfn`** (test PR-AUC `0.8882`, Brier `0.1515`, single-row latency `74.304 ms`). See `ml/comparison_table.md` for full comparison against `logistic_regression` and `xgboost`. Top 3 SHAP reasons are computed from the saved XGBoost tree model (`xgb_shap_model.joblib`). TabPFN is skipped cleanly when `TABPFN_TOKEN` is unset.
 
 ## Commands
 

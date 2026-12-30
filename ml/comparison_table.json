@@ -21,7 +21,7 @@
     "val": 600,
     "test": 600
   },
-  "chosen_model": "xgboost",
+  "chosen_model": "tabpfn",
   "chosen_calibrated": false,
   "comparison": [
     {
@@ -32,8 +32,8 @@
       "val_brier": 0.1628,
       "raw_val_brier": 0.1628,
       "cal_val_brier": 0.163,
-      "val_batch_latency_ms": 0.29,
-      "val_single_latency_ms": 0.184
+      "val_batch_latency_ms": 0.21,
+      "val_single_latency_ms": 0.161
     },
     {
       "model": "xgboost",
@@ -43,24 +43,24 @@
       "val_brier": 0.1541,
       "raw_val_brier": 0.1541,
       "cal_val_brier": 0.1538,
-      "val_batch_latency_ms": 1.61,
-      "val_single_latency_ms": 0.298
+      "val_batch_latency_ms": 0.8,
+      "val_single_latency_ms": 0.127
     },
     {
       "model": "tabpfn",
-      "status": "skipped (TABPFN_TOKEN unset)",
+      "status": "evaluated",
       "calibrated": false,
-      "val_pr_auc": null,
-      "val_brier": null,
-      "val_batch_latency_ms": null,
-      "val_single_latency_ms": null
+      "val_pr_auc": 0.9152,
+      "val_brier": 0.1455,
+      "val_batch_latency_ms": 4892.55,
+      "val_single_latency_ms": 75.574
     }
   ],
   "test_metrics": {
-    "pr_auc": 0.878,
-    "brier": 0.1579,
-    "batch_latency_ms": 1.75,
-    "single_latency_ms": 0.373
+    "pr_auc": 0.8882,
+    "brier": 0.1515,
+    "batch_latency_ms": 4912.22,
+    "single_latency_ms": 74.304
   },
   "artifacts": {
     "chosen_model": "ml\\artifacts\\chosen_model.joblib",
