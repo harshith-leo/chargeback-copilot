@@ -164,14 +164,112 @@ def _maybe_run_tabpfn(
         )
 
 
+def _maybe_run_tabicl(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_val: np.ndarray,
+    y_val: np.ndarray,
+    enabled: bool = False,
+    model_path: str = "",
+    allow_auto_download: bool = False,
+    seed: int = 42,
+) -> tuple[dict[str, Any], Any | None]:
+    if not enabled:
+        return (
+            {
+                "model": "tabiclv2",
+                "status": "skipped (offline/disabled)",
+                "calibrated": False,
+                "val_pr_auc": None,
+                "val_brier": None,
+                "val_batch_latency_ms": None,
+                "val_single_latency_ms": None,
+            },
+            None,
+        )
+    if model_path:
+        ckpt_path = Path(model_path)
+        if not ckpt_path.exists():
+            return (
+                {
+                    "model": "tabiclv2",
+                    "status": f"skipped (checkpoint not found: {ckpt_path})",
+                    "calibrated": False,
+                    "val_pr_auc": None,
+                    "val_brier": None,
+                    "val_batch_latency_ms": None,
+                    "val_single_latency_ms": None,
+                },
+                None,
+            )
+    elif not allow_auto_download:
+        return (
+            {
+                "model": "tabiclv2",
+                "status": "skipped (TABICL_MODEL_PATH unset)",
+                "calibrated": False,
+                "val_pr_auc": None,
+                "val_brier": None,
+                "val_batch_latency_ms": None,
+                "val_single_latency_ms": None,
+            },
+            None,
+        )
+    try:
+        from tabicl import TabICLClassifier  # type: ignore[import-not-found]
+
+        clf = TabICLClassifier(
+            checkpoint_version="tabicl-classifier-v2-20260212.ckpt",
+            model_path=model_path or None,
+            device="cpu",
+            kv_cache=True,
+            allow_auto_download=allow_auto_download,
+            random_state=seed,
+        )
+        clf.fit(X_train, y_train)
+        metrics = _eval_split(clf, X_val, y_val, latency_repeats=1, single_repeats=3)
+        return (
+            {
+                "model": "tabiclv2",
+                "status": "evaluated",
+                "calibrated": False,
+                "val_pr_auc": metrics["pr_auc"],
+                "val_brier": metrics["brier"],
+                "val_batch_latency_ms": metrics["batch_latency_ms"],
+                "val_single_latency_ms": metrics["single_latency_ms"],
+            },
+            clf,
+        )
+    except Exception as exc:
+        return (
+            {
+                "model": "tabiclv2",
+                "status": f"skipped ({type(exc).__name__}: {exc})",
+                "calibrated": False,
+                "val_pr_auc": None,
+                "val_brier": None,
+                "val_batch_latency_ms": None,
+                "val_single_latency_ms": None,
+            },
+            None,
+        )
+
+
 def _render_markdown(report: dict[str, Any]) -> str:
+    test_metrics = report.get("test_metrics")
+    if test_metrics is not None:
+        test_line = (
+            f"- **Test set report (evaluated once for chosen model)**: PR-AUC=`{test_metrics['pr_auc']:.4f}`, "
+            f"Brier=`{test_metrics['brier']:.4f}`, single-row latency=`{test_metrics['single_latency_ms']:.3f} ms`"
+        )
+    else:
+        test_line = "- **Test set report**: Not evaluated (validation-only run)"
     lines = [
         "# ML Model Comparison Table (Synthetic Demo Estimate)",
         "",
         f"- **Splits (chronological)**: train={report['splits']['train']}, val={report['splits']['val']}, test={report['splits']['test']}",
         f"- **Selected model (by validation PR-AUC, Brier tie-break)**: `{report['chosen_model']}` (calibrated={report['chosen_calibrated']})",
-        f"- **Test set report (evaluated once for chosen model)**: PR-AUC=`{report['test_metrics']['pr_auc']:.4f}`, "
-        f"Brier=`{report['test_metrics']['brier']:.4f}`, single-row latency=`{report['test_metrics']['single_latency_ms']:.3f} ms`",
+        test_line,
         "",
         "| Model | Status | Calibrated | Val PR-AUC | Val Brier | Val Batch Latency (ms) | Val Single Latency (ms) |",
         "| --- | --- | --- | ---: | ---: | ---: | ---: |",
@@ -193,9 +291,13 @@ def train_and_evaluate(
     comparison_json_path: str | Path = DEFAULT_COMPARISON_JSON,
     comparison_md_path: str | Path = DEFAULT_COMPARISON_MD,
     tabpfn_token: str | None = None,
+    run_tabicl: bool = False,
+    tabicl_model_path: str | None = None,
+    allow_tabicl_download: bool = False,
+    evaluate_test: bool = True,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Train candidates on chronological train/val/test splits, pick on val, report test once."""
+    """Train candidates on chronological train/val/test splits, pick on val, optionally report test once."""
     rows = _load_historical_rows(db_path)
     if len(rows) < 50:
         raise ValueError(f"Expected at least 50 historical_cases rows, found {len(rows)}.")
@@ -256,21 +358,38 @@ def train_and_evaluate(
     if tabpfn_model is not None:
         fitted_models["tabpfn"] = (tabpfn_model, False)
 
+    ic_model_path = tabicl_model_path if tabicl_model_path is not None else get_settings().tabicl_model_path
+    tabicl_row, tabicl_model = _maybe_run_tabicl(
+        X_train,
+        y_train,
+        X_val,
+        y_val,
+        enabled=run_tabicl,
+        model_path=ic_model_path,
+        allow_auto_download=allow_tabicl_download,
+        seed=seed,
+    )
+    comparison.append(tabicl_row)
+    if tabicl_model is not None:
+        fitted_models["tabiclv2"] = (tabicl_model, False)
+
     # Select winner strictly on validation split: highest PR-AUC, then lowest Brier
     evaluated = [r for r in comparison if r["status"] == "evaluated"]
     winner_row = max(evaluated, key=lambda r: (r["val_pr_auc"], -r["val_brier"]))
     chosen_name = winner_row["model"]
     chosen_model, chosen_calibrated = fitted_models[chosen_name]
 
-    # Report test metrics ONCE for the chosen model only
-    is_tabpfn = chosen_name == "tabpfn"
-    test_metrics = _eval_split(
-        chosen_model,
-        X_test,
-        y_test,
-        latency_repeats=1 if is_tabpfn else 5,
-        single_repeats=3 if is_tabpfn else 20,
-    )
+    # Report test metrics ONCE for the chosen model only (skipped when evaluate_test=False)
+    test_metrics: dict[str, float] | None = None
+    if evaluate_test:
+        is_icl = chosen_name in {"tabpfn", "tabiclv2"}
+        test_metrics = _eval_split(
+            chosen_model,
+            X_test,
+            y_test,
+            latency_repeats=1 if is_icl else 5,
+            single_repeats=3 if is_icl else 20,
+        )
 
     out_dir = Path(artifacts_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -308,9 +427,28 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train and compare ML models for dispute win probability.")
     parser.add_argument("--db-path", default=str(settings.db_path), help="SQLite database path.")
     parser.add_argument("--artifacts-dir", default=str(DEFAULT_ARTIFACTS_DIR), help="Directory for model artifacts.")
+    parser.add_argument("--run-tabicl", action="store_true", help="Include TabICLv2 in the model comparison.")
+    parser.add_argument(
+        "--tabicl-model-path",
+        default=None,
+        help="Optional local path to TabICLv2 checkpoint (defaults to TABICL_MODEL_PATH env var).",
+    )
+    parser.add_argument(
+        "--allow-tabicl-download",
+        action="store_true",
+        help="Allow downloading the TabICLv2 checkpoint from Hugging Face Hub if not cached locally.",
+    )
+    parser.add_argument("--skip-test", action="store_true", help="Skip test set evaluation (validation-only run).")
     args = parser.parse_args()
 
-    report = train_and_evaluate(args.db_path, artifacts_dir=args.artifacts_dir)
+    report = train_and_evaluate(
+        args.db_path,
+        artifacts_dir=args.artifacts_dir,
+        run_tabicl=args.run_tabicl,
+        tabicl_model_path=args.tabicl_model_path,
+        allow_tabicl_download=args.allow_tabicl_download,
+        evaluate_test=not args.skip_test,
+    )
     print(_render_markdown(report))
 
 

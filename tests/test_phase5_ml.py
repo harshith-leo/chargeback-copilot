@@ -104,3 +104,25 @@ def test_ml_score_drives_decision_bands(tmp_path: Path) -> None:
         assert resp.status_code == 200
         assert resp.json()["decision"]["action"] == expected
         assert resp.json()["decision"]["win_probability"] == prob
+
+
+def test_tabiclv2_skipped_offline_and_skip_test_flag(tmp_path: Path) -> None:
+    db = tmp_path / "ml.db"
+    generate_database(db, seed=42, n_historical=200)
+    comp_md = tmp_path / "comparison.md"
+
+    report = train_and_evaluate(
+        db_path=db,
+        artifacts_dir=tmp_path / "artifacts",
+        comparison_json_path=tmp_path / "comparison.json",
+        comparison_md_path=comp_md,
+        tabpfn_token="",
+        run_tabicl=False,
+        allow_tabicl_download=False,
+        evaluate_test=False,
+    )
+
+    by_model = {r["model"]: r for r in report["comparison"]}
+    assert "skipped" in by_model["tabiclv2"]["status"]
+    assert report["test_metrics"] is None
+    assert "Not evaluated" in comp_md.read_text(encoding="utf-8")
