@@ -16,6 +16,17 @@ cp .env.example .env
 - **Phase 2 (Rules engine)**: Complete. Implemented deterministic rule checks (`core/rules.py`: deadline, descriptor match, delivery proof, simplified Visa CE 3.0) and priority decision logic (`core/decision.py`).
 - **Phase 3 (Evidence and drafting)**: Complete. Implemented evidence retrieval (`core/evidence.py`), PII masking and prompt-injection detection (`core/masking.py`), unified LLM client (`llm/client.py`: fake/Gemini/Ollama), strict ID/amount/date verifier (`core/verify.py`), and FastAPI endpoints (`GET /disputes`, `GET /disputes/{id}`, `POST /disputes/{id}/analyze`).
 - **Phase 4 (Review dashboard)**: Complete. Added hash-chained audit log with CLI verifier (`core/audit.py`), `POST /disputes/{id}/review` (approve/edit/reject with edit re-verification), `GET /audit/verify`, and Streamlit dashboard (`ui/streamlit_app.py`).
+- **Phase 5 (ML score)**: Complete. Added shared feature pipeline (`ml/features.py`), chronological train/val/test training & comparison (`ml/train.py`), calibration check, saved comparison table (`ml/comparison_table.md`, `ml/comparison_table.json`), and inference with top 3 tree-SHAP reasons labeled `synthetic demo estimate` (`ml/predict.py`).
+
+## ML Model Comparison (Phase 5)
+
+Train and evaluate:
+
+```bash
+.venv/Scripts/python.exe -m ml.train --db-path data/chargeback.db
+```
+
+Selected on validation split (`train=1800 / val=600 / test=600` chronological): **`xgboost`** (test PR-AUC `0.8780`, Brier `0.1579`, single-row latency `0.373 ms`). See `ml/comparison_table.md` for full table. TabPFN is skipped cleanly when `TABPFN_TOKEN` is unset.
 
 ## Commands
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
@@ -20,25 +22,42 @@ from core.config import get_settings
 from core.evidence import gather_evidence, list_disputes
 from core.masking import detect_prompt_injection, mask_text
 from llm.client import LLMClient, get_llm_client
+from ml.predict import load_default_scorer
 
 
 def create_app(
     db_path: str | None = None,
     llm_client: LLMClient | None = None,
+    ml_scorer: Any | None = None,
+    enable_ml: bool = True,
 ) -> FastAPI:
     app = FastAPI(
         title="chargeback-copilot",
-        version="0.4.0",
+        version="0.5.0",
         description="Synthetic payment dispute review assistant (never submits to a bank).",
     )
     app.state.db_path = db_path
     app.state.llm_client = llm_client
+    app.state.ml_scorer = ml_scorer
+    app.state.enable_ml = enable_ml
+    app.state._default_scorer_loaded = False
+    app.state._default_scorer = None
 
     def _db_path() -> str:
         return app.state.db_path or str(get_settings().db_path)
 
     def _llm() -> LLMClient:
         return app.state.llm_client or get_llm_client()
+
+    def _scorer() -> Any | None:
+        if not app.state.enable_ml:
+            return None
+        if app.state.ml_scorer is not None:
+            return app.state.ml_scorer
+        if not app.state._default_scorer_loaded:
+            app.state._default_scorer = load_default_scorer()
+            app.state._default_scorer_loaded = True
+        return app.state._default_scorer
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -73,6 +92,7 @@ def create_app(
             dispute_id=dispute_id,
             llm_client=_llm(),
             as_of=as_of,
+            ml_scorer=_scorer(),
             record_audit=True,
         )
         if result is None:

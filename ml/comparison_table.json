@@ -1,0 +1,70 @@
+{
+  "label": "synthetic demo estimate",
+  "feature_columns": [
+    "is_fraud",
+    "amount",
+    "avs_match",
+    "days_to_respond_remaining",
+    "descriptor_match",
+    "has_shipment",
+    "is_delivered",
+    "has_signature",
+    "has_tracking",
+    "ce3_qualifying_count",
+    "ce3_match",
+    "prior_undisputed_count",
+    "customer_tenure_days",
+    "shipping_delay_days"
+  ],
+  "splits": {
+    "train": 1800,
+    "val": 600,
+    "test": 600
+  },
+  "chosen_model": "xgboost",
+  "chosen_calibrated": false,
+  "comparison": [
+    {
+      "model": "logistic_regression",
+      "status": "evaluated",
+      "calibrated": false,
+      "val_pr_auc": 0.8871,
+      "val_brier": 0.1628,
+      "raw_val_brier": 0.1628,
+      "cal_val_brier": 0.163,
+      "val_batch_latency_ms": 0.29,
+      "val_single_latency_ms": 0.184
+    },
+    {
+      "model": "xgboost",
+      "status": "evaluated",
+      "calibrated": false,
+      "val_pr_auc": 0.8975,
+      "val_brier": 0.1541,
+      "raw_val_brier": 0.1541,
+      "cal_val_brier": 0.1538,
+      "val_batch_latency_ms": 1.61,
+      "val_single_latency_ms": 0.298
+    },
+    {
+      "model": "tabpfn",
+      "status": "skipped (TABPFN_TOKEN unset)",
+      "calibrated": false,
+      "val_pr_auc": null,
+      "val_brier": null,
+      "val_batch_latency_ms": null,
+      "val_single_latency_ms": null
+    }
+  ],
+  "test_metrics": {
+    "pr_auc": 0.878,
+    "brier": 0.1579,
+    "batch_latency_ms": 1.75,
+    "single_latency_ms": 0.373
+  },
+  "artifacts": {
+    "chosen_model": "ml\\artifacts\\chosen_model.joblib",
+    "xgb_shap_model": "ml\\artifacts\\xgb_shap_model.joblib",
+    "meta": "ml\\artifacts\\model_meta.json"
+  }
+}
