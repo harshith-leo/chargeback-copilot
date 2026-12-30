@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 
-from app.pipeline import analyze_dispute
-from app.schemas import AnalyzeRequest, AnalyzeResponse, DisputeDetail, DisputeSummary
+from app.pipeline import analyze_dispute, review_dispute
+from app.schemas import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    AuditVerifyResponse,
+    DisputeDetail,
+    DisputeSummary,
+    ReviewRequest,
+    ReviewResponse,
+)
+from core.audit import get_events_for_dispute, verify_audit_log
 from core.config import get_settings
 from core.evidence import gather_evidence, list_disputes
 from core.masking import detect_prompt_injection, mask_text
@@ -18,7 +28,7 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI(
         title="chargeback-copilot",
-        version="0.3.0",
+        version="0.4.0",
         description="Synthetic payment dispute review assistant (never submits to a bank).",
     )
     app.state.db_path = db_path
@@ -52,7 +62,7 @@ def create_app(
             "missing_evidence": ev["missing_evidence"],
             "masked_customer_message": mask_text(msg),
             "injection_flags": detect_prompt_injection(msg),
-            "audit_events": [],
+            "audit_events": get_events_for_dispute(_db_path(), dispute_id),
         }
 
     @app.post("/disputes/{dispute_id}/analyze", response_model=AnalyzeResponse)
@@ -63,10 +73,37 @@ def create_app(
             dispute_id=dispute_id,
             llm_client=_llm(),
             as_of=as_of,
+            record_audit=True,
         )
         if result is None:
             raise HTTPException(status_code=404, detail=f"Dispute '{dispute_id}' not found.")
         return result
+
+    @app.post("/disputes/{dispute_id}/review", response_model=ReviewResponse)
+    def post_review(dispute_id: str, body: ReviewRequest) -> Any:
+        claims = [c.model_dump() for c in body.edited_claims] if body.edited_claims else None
+        ok, payload = review_dispute(
+            db_path=_db_path(),
+            dispute_id=dispute_id,
+            action=body.action,
+            reviewer=body.reviewer,
+            edited_letter=body.edited_letter,
+            edited_claims=claims,
+            notes=body.notes,
+            as_of=body.as_of,
+        )
+        if not ok:
+            err = payload.get("error")
+            if err == "not_found":
+                raise HTTPException(status_code=404, detail=payload["detail"])
+            if err == "verification_failed":
+                return JSONResponse(status_code=422, content=payload)
+            raise HTTPException(status_code=400, detail=payload.get("detail", "Invalid review request."))
+        return payload
+
+    @app.get("/audit/verify", response_model=AuditVerifyResponse)
+    def get_audit_verify() -> dict:
+        return verify_audit_log(_db_path())
 
     return app
 

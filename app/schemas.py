@@ -93,3 +93,28 @@ class AnalyzeResponse(BaseModel):
     verification: VerificationSchema
     decision: DecisionSchema
     audit_head_hash: str | None = None
+
+
+class ReviewRequest(BaseModel):
+    action: Literal["approve", "edit", "reject"]
+    reviewer: str = "reviewer"
+    edited_letter: str | None = None
+    edited_claims: list[ClaimSchema] | None = None
+    notes: str = ""
+    as_of: str | None = None
+
+
+class ReviewResponse(BaseModel):
+    dispute_id: str
+    action: Literal["approve", "edit", "reject"]
+    status: str
+    reviewer: str
+    verification: VerificationSchema | None = None
+    audit_head_hash: str
+
+
+class AuditVerifyResponse(BaseModel):
+    valid: bool
+    total_rows: int
+    broken_at_id: int | None = None
+    reason: str | None = None
