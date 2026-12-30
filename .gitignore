@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Generated local data & models (reproducible via commands)
+data/chargeback.db
+data/chargeback.db-journal
+data/chargeback.db-wal
+data/chargeback.db-shm
+ml/artifacts/
+eval/results.json
+eval/results.md
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

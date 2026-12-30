@@ -1,0 +1,33 @@
+# chargeback-copilot
+
+A payment dispute review assistant for `fraud` (Visa 10.4, card-absent) and `not_received` (13.1) disputes. It gathers evidence, evaluates deterministic rules, drafts a cited response, and waits for human approval. All data is synthetic. It never submits anything to a bank.
+
+## Setup
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+cp .env.example .env
+```
+
+## Phase Status
+
+- **Phase 1 (Setup and data)**: Complete. Scaffolded project layout, SQLite schema (`transactions`, `shipments`, `policies`, `disputes`, `audit_log`, `historical_cases`), policy files under `data/policies/`, and deterministic data generator (`data/generate.py`).
+
+## Commands
+
+Generate deterministic synthetic data (3,000 historical cases + linked demo disputes):
+
+```bash
+.venv/Scripts/python.exe -m data.generate
+```
+
+Run tests:
+
+```bash
+.venv/Scripts/pytest.exe
+```
+
+## Configuration
+
+See `.env.example` for environment variables. `LLM_PROVIDER` defaults to `fake` so tests and demos run offline without API keys.

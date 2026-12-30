@@ -1,0 +1,10 @@
+[project]
+name = "chargeback-copilot"
+version = "0.1.0"
+description = "Synthetic payment dispute review assistant with deterministic rules, citation verification, ML scoring, and hash-chained audit logging."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
