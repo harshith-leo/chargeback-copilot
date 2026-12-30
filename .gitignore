@@ -24,6 +24,7 @@ data/chargeback.db-journal
 data/chargeback.db-wal
 data/chargeback.db-shm
 ml/artifacts/
+*.ckpt
 eval/results.json
 eval/results.md
 

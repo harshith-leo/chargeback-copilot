@@ -18,15 +18,34 @@ cp .env.example .env
 - **Phase 4 (Review dashboard)**: Complete. Added hash-chained audit log with CLI verifier (`core/audit.py`), `POST /disputes/{id}/review` (approve/edit/reject with edit re-verification), `GET /audit/verify`, and Streamlit dashboard (`ui/streamlit_app.py`).
 - **Phase 5 (ML score)**: Complete. Added shared feature pipeline (`ml/features.py`), chronological train/val/test training & comparison (`ml/train.py`), calibration check, saved comparison table (`ml/comparison_table.md`, `ml/comparison_table.json`), and inference with top 3 tree-SHAP reasons labeled `synthetic demo estimate` (`ml/predict.py`).
 
-## ML Model Comparison (Phase 5)
+## ML Model Comparison (Phase 5 + TabICLv2)
 
-Train and evaluate:
+Train and evaluate (offline-safe defaults; TabPFN and TabICLv2 are skipped unless explicitly configured/enabled):
 
 ```bash
 .venv/Scripts/python.exe -m ml.train --db-path data/chargeback.db
 ```
 
-Selected on validation split (`train=1800 / val=600 / test=600` chronological): **`tabpfn`** (test PR-AUC `0.8882`, Brier `0.1515`, single-row latency `74.304 ms`). See `ml/comparison_table.md` for full comparison against `logistic_regression` and `xgboost`. Top 3 SHAP reasons are computed from the saved XGBoost tree model (`xgb_shap_model.joblib`). TabPFN is skipped cleanly when `TABPFN_TOKEN` is unset.
+To include TabICLv2 (`tabicl==2.2.1`) from a local checkpoint without touching the test set, set `TABICL_MODEL_PATH` in `.env` (never commit `*.ckpt` files) and run:
+
+```bash
+.venv/Scripts/python.exe -m ml.train --db-path data/chargeback.db --run-tabicl --skip-test
+```
+
+Validation split comparison (`train=1800 / val=600 / test=600` chronological, 14 features; speed/latency is intentionally omitted because models were run on different laptops):
+
+| Model | Source | Val PR-AUC | Val Brier |
+| --- | --- | ---: | ---: |
+| `logistic_regression` | Earlier Phase 5 saved results | `0.8871` | `0.1628` |
+| `xgboost` | Earlier Phase 5 saved results | `0.8975` | `0.1541` |
+| `tabpfn` | Earlier Phase 5 saved results | `0.9152` | `0.1455` |
+| `tabiclv2` | Added afterward (`tabicl==2.2.1`, local `.ckpt`) | **`0.9160`** | `0.1473` |
+
+Selected model (by validation PR-AUC, Brier tie-break): **`tabiclv2`**.
+
+> **Post-hoc evaluation note**: TabICLv2 was added **after** the earlier Phase 5 test evaluation of `tabpfn`. Its one-time test set evaluation (`n=600`) achieved PR-AUC **`0.8963`**, Brier **`0.1529`**. For reference, the earlier Phase 5 test evaluation of `tabpfn` reported PR-AUC `0.8882`, Brier `0.1515`.
+
+See `ml/comparison_table.md` and `ml/comparison_table.json` for full details. Decision logic (`0.40 / 0.60` probability bands in `core/config.py`) uses `tabiclv2` win probabilities (`chosen_model.joblib`), and top 3 SHAP reasons continue to be computed from the saved XGBoost tree model (`xgb_shap_model.joblib`). Scores are labeled `synthetic demo estimate`. Both `tabpfn` (skipped when `TABPFN_TOKEN` is unset) and `tabiclv2` (disabled by default in `ml.train` with `allow_auto_download=False`) keep tests offline.
 
 ## Commands
 

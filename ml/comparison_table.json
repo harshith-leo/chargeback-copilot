@@ -1,5 +1,6 @@
 {
   "label": "synthetic demo estimate",
+  "note": "TabICLv2 was added after the earlier Phase 5 test evaluation of TabPFN. Latency is omitted because models ran on different laptops.",
   "feature_columns": [
     "is_fraud",
     "amount",
@@ -21,7 +22,7 @@
     "val": 600,
     "test": 600
   },
-  "chosen_model": "tabpfn",
+  "chosen_model": "tabiclv2",
   "chosen_calibrated": false,
   "comparison": [
     {
@@ -30,10 +31,7 @@
       "calibrated": false,
       "val_pr_auc": 0.8871,
       "val_brier": 0.1628,
-      "raw_val_brier": 0.1628,
-      "cal_val_brier": 0.163,
-      "val_batch_latency_ms": 0.21,
-      "val_single_latency_ms": 0.161
+      "source": "teammate_phase5_saved"
     },
     {
       "model": "xgboost",
@@ -41,10 +39,7 @@
       "calibrated": false,
       "val_pr_auc": 0.8975,
       "val_brier": 0.1541,
-      "raw_val_brier": 0.1541,
-      "cal_val_brier": 0.1538,
-      "val_batch_latency_ms": 0.8,
-      "val_single_latency_ms": 0.127
+      "source": "teammate_phase5_saved"
     },
     {
       "model": "tabpfn",
@@ -52,15 +47,27 @@
       "calibrated": false,
       "val_pr_auc": 0.9152,
       "val_brier": 0.1455,
-      "val_batch_latency_ms": 4892.55,
-      "val_single_latency_ms": 75.574
+      "source": "teammate_phase5_saved"
+    },
+    {
+      "model": "tabiclv2",
+      "status": "evaluated",
+      "calibrated": false,
+      "val_pr_auc": 0.916,
+      "val_brier": 0.1473,
+      "source": "person_b_tabicl_2.2.1"
     }
   ],
   "test_metrics": {
-    "pr_auc": 0.8882,
-    "brier": 0.1515,
-    "batch_latency_ms": 4912.22,
-    "single_latency_ms": 74.304
+    "pr_auc": 0.8963,
+    "brier": 0.1529
+  },
+  "previous_phase5_selection": {
+    "chosen_model": "tabpfn",
+    "test_metrics": {
+      "pr_auc": 0.8882,
+      "brier": 0.1515
+    }
   },
   "artifacts": {
     "chosen_model": "ml\\artifacts\\chosen_model.joblib",

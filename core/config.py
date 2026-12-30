@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434"
     tabpfn_token: str = ""
+    tabicl_model_path: str = ""
 
     database_path: str = "data/chargeback.db"
     api_base_url: str = "http://localhost:8000"
